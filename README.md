@@ -47,8 +47,8 @@ Python.
 | Battery | Bonka 3S LiPo, 11.1 V, 4200 mAh, 35C |
 | Servo power | XL4015 buck converter, 11.1 V down to 7.4 V |
 
-The chassis is a kit body that I modified and 3D printed in 9 parts. It's about
-221 x 134 x 95 mm without the legs. Each leg is 45 mm (coxa), 77.1 mm (femur) and
+The chassis is a kit body that I modified and 3D printed in 8 parts. It's about
+219 x 134 mm without the legs. Each leg is 45 mm (coxa), 77.1 mm (femur) and
 115.6 mm (tibia).
 
 ## How it works
