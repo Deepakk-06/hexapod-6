@@ -1,16 +1,9 @@
-# Nav2 params for the STS3215 hexapod.
+# Nav2 settings for the hexapod.
+# It walks at 0.06 m/s at most and is about 0.30 m in radius, so speeds and
+# tolerances are much lower than in the usual wheeled robot examples.
 #
-# Every velocity/acceleration/footprint value here is derived from the
-# robot's REAL geometry and REAL max speed (see hexapod_control/gait_node.py
-# defaults: max_stride_mm=60, step_period_s=1.0 -> 0.06 m/s max; the
-# original rospider's nav2_params.yaml had a robot_radius of 0.01m, which
-# is obviously wrong for this size robot -- not reused here, recomputed
-# from actual leg-mount + stance-radius geometry instead (~0.30m).
-#
-# This robot is MUCH slower than typical Nav2 tutorial robots (wheeled
-# robots are usually tuned for 0.2-0.5 m/s) -- controller/planner
-# tolerances and speeds are scaled down accordingly, or the default
-# tuning will badly overshoot/oscillate for a robot this slow.
+# Works on Humble and Jazzy. Some plugin names differ between the two, so the
+# planner and behaviors use Nav2's defaults instead of naming them here.
 
 amcl:
   ros__parameters:
@@ -54,14 +47,6 @@ amcl:
     z_short: 0.05
     scan_topic: scan
 
-amcl_map_client:
-  ros__parameters:
-    use_sim_time: false
-
-amcl_rclcpp_node:
-  ros__parameters:
-    use_sim_time: false
-
 bt_navigator:
   ros__parameters:
     use_sim_time: false
@@ -70,11 +55,6 @@ bt_navigator:
     odom_topic: /odom
     bt_loop_duration: 10
     default_server_timeout: 20
-    # generous goal/transform tolerances given this robot's slow, somewhat
-    # imprecise open-loop-odometry-assisted motion -- tight tolerances would
-    # cause excessive re-planning/oscillation for a robot this slow
-    default_nav_to_pose_bt_xml: ""
-    default_nav_through_poses_bt_xml: ""
 
 controller_server:
   ros__parameters:
@@ -84,7 +64,8 @@ controller_server:
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
     failure_tolerance: 0.3
-    progress_checker_plugin: "progress_checker"
+    progress_checker_plugin: "progress_checker"     # Humble
+    progress_checker_plugins: ["progress_checker"]  # Jazzy
     goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
 
@@ -227,7 +208,6 @@ planner_server:
     expected_planner_frequency: 5.0
     planner_plugins: ["GridBased"]
     GridBased:
-      plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.15
       use_astar: false
       allow_unknown: true
@@ -250,14 +230,6 @@ behavior_server:
     local_footprint_topic: local_costmap/published_footprint
     global_footprint_topic: global_costmap/published_footprint
     cycle_frequency: 10.0
-    behavior_plugins: ["spin", "backup", "wait"]
-    spin:
-      plugin: "nav2_behaviors/Spin"
-    backup:
-      plugin: "nav2_behaviors/BackUp"
-    wait:
-      plugin: "nav2_behaviors/Wait"
-    global_frame: odom
     robot_base_frame: base_footprint
     transform_tolerance: 0.3
     simulate_ahead_time: 2.0
@@ -290,3 +262,39 @@ velocity_smoother:
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
     velocity_timeout: 1.0
+
+# The two below are only used on Jazzy. Nav2 there won't start without them.
+collision_monitor:
+  ros__parameters:
+    use_sim_time: false
+    base_frame_id: "base_footprint"
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.3
+    source_timeout: 1.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"  # slow down when about to hit something
+      footprint_topic: "/local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 6
+      visualize: false
+      enabled: true
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "/scan"
+      enabled: true
+
+docking_server:  # the robot has no dock, but Nav2 starts this anyway
+  ros__parameters:
+    use_sim_time: false
+    dock_plugins: ["simple_charging_dock"]
+    simple_charging_dock:
+      plugin: "opennav_docking::SimpleChargingDock"

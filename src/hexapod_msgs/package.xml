@@ -3,7 +3,7 @@
 <package format="3">
   <name>hexapod_msgs</name>
   <version>0.1.0</version>
-  <description>Messages for the custom STS3215-based ROSpider-clone hexapod stack</description>
+  <description>Servo messages for the hexapod</description>
   <maintainer email="you@example.com">you</maintainer>
   <license>MIT</license>
 

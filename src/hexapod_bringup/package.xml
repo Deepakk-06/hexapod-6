@@ -12,6 +12,9 @@
   <exec_depend>sts3215_driver</exec_depend>
   <exec_depend>mpu6050_driver</exec_depend>
   <exec_depend>hexapod_control</exec_depend>
+  <exec_depend>hexapod_description</exec_depend>
+  <exec_depend>hexapod_navigation</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

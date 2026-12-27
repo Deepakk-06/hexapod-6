@@ -1,17 +1,7 @@
-# STS3215 servo id / calibration map.
-#
-# id: physical servo ID on the bus (confirmed with user: coxa=3n+1, tibia=3n+2, femur=3n+3)
-# direction: +1 or -1, flips which way "positive kinematic angle" moves the
-#            servo. Right-side legs are usually mirrored vs left-side legs,
-#            so their directions often need flipping relative to the
-#            equivalent left-side joint. Start with the signs below (a
-#            reasonable mirrored guess) and correct per-joint after
-#            watching the robot move.
-# offset_deg: fine trim, added to the kinematic angle before conversion,
-#            to compensate for the horn not landing exactly on the
-#            kinematic zero when it was centered at 2048. Start at 0 and
-#            adjust using the calibration helper (see README).
-# center_ticks: should stay 2048 since you centered all servos there.
+# id:           servo id on the bus
+# direction:    1 or -1. Flip it if the joint moves the wrong way
+# offset_deg:   small correction if the horn isn't exactly at zero
+# center_ticks: middle position of the servo
 
 legs:
   LF:

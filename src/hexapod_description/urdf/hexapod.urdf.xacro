@@ -1,0 +1,140 @@
+<?xml version="1.0"?>
+<!--
+  The hexapod for RViz. Sizes in metres, same numbers as geometry.py.
+-->
+<robot name="hexapod" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="l1" value="0.0450"/>
+  <xacro:property name="l2" value="0.0771"/>
+  <xacro:property name="l3" value="0.1156"/>
+
+  <material name="white"><color rgba="0.93 0.93 0.93 1"/></material>
+  <material name="orange"><color rgba="0.96 0.42 0.12 1"/></material>
+  <material name="black"><color rgba="0.1 0.1 0.11 1"/></material>
+  <material name="green"><color rgba="0.1 0.4 0.2 1"/></material>
+  <material name="blue"><color rgba="0.1 0.3 0.75 1"/></material>
+  <material name="silver"><color rgba="0.8 0.8 0.82 1"/></material>
+
+  <!-- shapes -->
+  <xacro:macro name="mesh" params="file color mirror:=1">
+    <visual>
+      <geometry><mesh filename="package://hexapod_description/meshes/${file}.stl" scale="1 ${mirror} 1"/></geometry>
+      <material name="${color}"/>
+    </visual>
+  </xacro:macro>
+
+  <xacro:macro name="box" params="size at color">
+    <visual>
+      <origin xyz="${at}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${color}"/>
+    </visual>
+  </xacro:macro>
+
+  <!-- RViz draws each link in a single colour, so every coloured part is its own link -->
+  <xacro:macro name="attach" params="name to **shape">
+    <link name="${name}"><xacro:insert_block name="shape"/></link>
+    <joint name="${name}" type="fixed">
+      <parent link="${to}"/>
+      <child link="${name}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- body -->
+  <link name="base_link">
+    <xacro:mesh file="body" color="white"/>
+  </link>
+  <xacro:attach name="top_plate" to="base_link"><shape>
+    <xacro:mesh file="top_plate" color="orange"/>
+  </shape></xacro:attach>
+  <xacro:attach name="lidar" to="base_link"><shape>
+    <xacro:mesh file="lidar_base" color="black"/>
+    <xacro:mesh file="lidar_head" color="black"/>
+  </shape></xacro:attach>
+  <xacro:attach name="lidar_metal" to="base_link"><shape>
+    <xacro:mesh file="lidar_metal" color="silver"/>
+  </shape></xacro:attach>
+
+  <!-- plain boxes, in approximate positions -->
+  <xacro:attach name="battery" to="base_link"><shape>
+    <xacro:box size="0.08 0.046 0.024" at="0.034 0 0.0145" color="blue"/>
+  </shape></xacro:attach>
+  <xacro:attach name="jetson" to="base_link"><shape>
+    <xacro:box size="0.10 0.079 0.002" at="-0.029 0 0.043" color="green"/>
+  </shape></xacro:attach>
+  <xacro:attach name="jetson_heatsink" to="base_link"><shape>
+    <xacro:box size="0.06 0.048 0.018" at="-0.029 0 0.053" color="black"/>
+  </shape></xacro:attach>
+  <xacro:attach name="servo_board" to="base_link"><shape>
+    <xacro:box size="0.036 0.042 0.0024" at="0.064 0 0.037" color="blue"/>
+  </shape></xacro:attach>
+  <xacro:attach name="imu_link" to="base_link"><shape>
+    <xacro:box size="0.021 0.016 0.004" at="-0.035 0 -0.004" color="blue"/>
+  </shape></xacro:attach>
+
+  <!-- one leg -->
+  <xacro:macro name="leg" params="name x y yaw">
+    <!-- right legs are a mirror image of the left ones -->
+    <xacro:property name="mirror" value="${1 if name.startswith('L') else -1}"/>
+
+    <link name="${name}_mount">
+      <xacro:mesh file="coxa_servo" color="black" mirror="${mirror}"/>
+    </link>
+    <joint name="${name}_mount" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_mount"/>
+      <origin xyz="${x} ${y} 0.01655" rpy="0 0 ${radians(yaw)}"/>
+    </joint>
+
+    <link name="${name}_coxa">
+      <xacro:mesh file="coxa" color="orange" mirror="${mirror}"/>
+    </link>
+    <joint name="${name}_coxa" type="revolute">
+      <parent link="${name}_mount"/>
+      <child link="${name}_coxa"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${radians(-60)}" upper="${radians(60)}" effort="2.9" velocity="5"/>
+    </joint>
+
+    <link name="${name}_femur">
+      <xacro:mesh file="femur" color="white" mirror="${mirror}"/>
+    </link>
+    <xacro:attach name="${name}_femur_servo" to="${name}_femur"><shape>
+      <xacro:mesh file="femur_servo" color="black" mirror="${mirror}"/>
+    </shape></xacro:attach>
+    <joint name="${name}_femur" type="revolute">
+      <parent link="${name}_coxa"/>
+      <child link="${name}_femur"/>
+      <origin xyz="${l1} 0 0"/>
+      <axis xyz="0 -1 0"/>
+      <limit lower="${radians(-90)}" upper="${radians(100)}" effort="2.9" velocity="5"/>
+    </joint>
+
+    <link name="${name}_tibia">
+      <xacro:mesh file="tibia" color="orange" mirror="${mirror}"/>
+    </link>
+    <xacro:attach name="${name}_tibia_servo" to="${name}_tibia"><shape>
+      <xacro:mesh file="tibia_servo" color="black" mirror="${mirror}"/>
+    </shape></xacro:attach>
+    <joint name="${name}_tibia" type="revolute">
+      <parent link="${name}_femur"/>
+      <child link="${name}_tibia"/>
+      <origin xyz="${l2} 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${radians(-10)}" upper="${radians(160)}" effort="2.9" velocity="5"/>
+    </joint>
+
+    <link name="${name}_foot"/>
+    <joint name="${name}_foot" type="fixed">
+      <parent link="${name}_tibia"/>
+      <child link="${name}_foot"/>
+      <origin xyz="${l3} 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:leg name="LF" x="0.10463" y="0.05063" yaw="45"/>
+  <xacro:leg name="LM" x="0.01133" y="0.07354" yaw="90"/>
+  <xacro:leg name="LR" x="-0.08213" y="0.05098" yaw="135"/>
+  <xacro:leg name="RF" x="0.10463" y="-0.05062" yaw="-45"/>
+  <xacro:leg name="RM" x="0.01133" y="-0.07353" yaw="-90"/>
+  <xacro:leg name="RR" x="-0.08213" y="-0.05098" yaw="-135"/>
+</robot>

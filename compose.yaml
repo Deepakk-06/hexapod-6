@@ -1,0 +1,22 @@
+services:
+  hexapod:
+    build:
+      context: .
+      args:
+        DISTRO: ${DISTRO:-jazzy}
+    image: hexapod:${DISTRO:-jazzy}
+    container_name: hexapod
+    command: sleep infinity   # stays up, so you can open terminals in it
+    init: true
+    network_mode: host        # so RViz on a laptop can see the robot
+    ipc: host
+    privileged: true          # access to the servo board, lidar and IMU
+    environment:             # lets RViz open a window
+      - DISPLAY
+      - LIBGL_ALWAYS_SOFTWARE=1
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /dev:/dev
+      - ./maps:/maps
+      # change the calibration without rebuilding
+      - ./src/hexapod_control/config:/ws/install/hexapod_control/share/hexapod_control/config

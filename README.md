@@ -1,15 +1,16 @@
 <div align="center">
 
-# 🕷️ HEXAPOD-6
+# HEXAPOD-6
 
-### A from-scratch ROS 2 walking stack for a 6-legged robot.
-**18 servos. Zero closed-source gait code.**
+### A 6-legged robot that walks, makes maps and finds its own way.
 
+![ROS 2 Jazzy](https://img.shields.io/badge/ROS_2-JAZZY-C6FF00?style=for-the-badge&labelColor=0a0a0c)
 ![ROS 2 Humble](https://img.shields.io/badge/ROS_2-HUMBLE-C6FF00?style=for-the-badge&labelColor=0a0a0c)
 ![Jetson Orin Nano](https://img.shields.io/badge/JETSON-ORIN_NANO-FF40A0?style=for-the-badge&labelColor=0a0a0c)
 ![STS3215](https://img.shields.io/badge/18x-STS3215_SERVOS-555?style=for-the-badge&labelColor=0a0a0c)
 
 ![Python](https://img.shields.io/badge/Python-0a0a0c?style=flat-square&logo=python&logoColor=3776AB)
+![Docker](https://img.shields.io/badge/Docker-0a0a0c?style=flat-square&logo=docker&logoColor=2496ED)
 ![Nav2](https://img.shields.io/badge/Nav2-0a0a0c?style=flat-square&logo=ros&logoColor=white)
 ![STM32](https://img.shields.io/badge/STM32-0a0a0c?style=flat-square&logo=stmicroelectronics&logoColor=03234B)
 ![NVIDIA](https://img.shields.io/badge/NVIDIA-0a0a0c?style=flat-square&logo=nvidia&logoColor=76B900)
@@ -18,218 +19,296 @@
 
 ---
 
-A ground-up ROS 2 software stack for a 6-legged (hexapod) walking robot, built
-for a **RoSpider-shell chassis** retrofitted with different hardware than the
-stock kit: a **Jetson Orin Nano**, **18x Feetech STS3215 bus servos** and an
-**RPLidar A1M8**. None of these are supported by the original manufacturer's
-software.
+This is the code that runs my hexapod. It has 18 servos, a Jetson Orin Nano and a
+lidar, and it's written in Python on ROS 2.
 
-## 🎯 Why this exists
+I wanted a robot where I can open any file, understand it and change it. So the
+servo driver, the leg math, the walking and the calibration are all here, in plain
+Python.
 
-The stock robot's gait and inverse-kinematics logic ships as a **closed-source
-compiled binary**. Rather than depend on that, this project implements the
-full walking stack from scratch: protocol driver, inverse kinematics, gait
-engine, calibration tooling, SLAM and autonomous navigation, using only open,
-verifiable, from-first-principles robotics engineering.
+## What it can do
 
-## ⚡ Highlights
+- **Walk** in two ways: tripod (fast, 3 legs at a time) and wave (slow and steady,
+  one leg at a time)
+- **Stay level** using the IMU
+- **Make a map** of a room with the lidar
+- **Drive to a point** on that map by itself
+- **Walk in RViz or MuJoCo**, so you can try things without the robot
 
-| | Feature | Details |
-| --- | --- | --- |
-| 🔌 | **Custom serial protocol driver** | Feetech STS3215 bus servo protocol, written and unit-tested against the actual hardware |
-| 📐 | **3-DOF leg inverse kinematics** | Derived and implemented from first principles, verified numerically (**IK↔FK round-trip accuracy < 0.001 mm**) before ever touching real hardware |
-| 🦿 | **Two gait engines** | Tripod and wave, with velocity-continuous foot trajectories (smootherstep easing) engineered to reduce mechanical impact and jerk on a heavier-than-stock build |
-| 🎛️ | **Full hand-calibration pipeline** | Automated per-joint direction/offset solving from physically-posed reference stances, plus live diagnostic tooling (real-time joint-angle comparison plots) to tell genuine hardware faults from expected kinematic behavior |
-| 🗺️ | **SLAM + Nav2 autonomous navigation** | Every costmap, controller and planner parameter re-derived from the robot's actual measured geometry and speed, not generic tutorial defaults |
-| 🧠 | **Custom STM32 real-time firmware** | Evaluated as an alternative servo/IMU bridge architecture: hand-written HAL-level C, compiled and verified against ST's official toolchain |
-| 🔍 | **Systematic hardware debugging** | Root-caused a disabled I2C controller via direct Linux device-tree inspection; separated real from false-positive mechanical issues using custom live telemetry visualization instead of guesswork |
+## What's inside
 
-## 🏗️ Architecture
+| Part | What I used |
+| --- | --- |
+| Computer | Jetson Orin Nano (JetPack 6) |
+| Servos | 18x STS3215, the 7.4 V version |
+| Servo board | SmartElex serial bus servo driver |
+| Lidar | RPLidar A1M8 |
+| IMU | MPU6050, under the body |
+| Battery | Bonka 3S LiPo, 11.1 V, 4200 mAh, 35C |
+| Servo power | XL4015 buck converter, 11.1 V down to 7.4 V |
+
+The chassis is a kit body that I modified and 3D printed in 9 parts. It's about
+221 x 134 x 95 mm without the legs. Each leg is 45 mm (coxa), 77.1 mm (femur) and
+115.6 mm (tibia).
+
+## How it works
 
 ```mermaid
 flowchart LR
-    CMD["🎮 cmd_vel<br/>teleop / Nav2"] --> GAIT
-    IMU["🧭 mpu6050_driver<br/>IMU + leveling"] --> GAIT
+    CMD["cmd_vel<br/>teleop / Nav2"] --> GAIT
+    IMU["mpu6050_driver<br/>IMU + leveling"] --> GAIT
     subgraph ROS["ROS 2 on Jetson Orin Nano"]
-        GAIT["🦿 hexapod_control<br/>gait node"] --> KIN["📐 hexapod_kinematics<br/>IK / FK + trajectories"]
-        KIN --> DRV["🔌 sts3215_driver<br/>servo bus"]
+        GAIT["hexapod_control<br/>gait node"] --> KIN["hexapod_kinematics<br/>IK / FK + trajectories"]
+        KIN --> DRV["sts3215_driver<br/>servo bus"]
     end
-    DRV --> SERVOS["⚙️ 18x STS3215 servos"]
-    LIDAR["📡 RPLidar A1M8"] --> NAV["🗺️ hexapod_navigation<br/>slam_toolbox + Nav2"]
+    DRV --> SERVOS["18x STS3215 servos"]
+    LIDAR["RPLidar A1M8"] --> NAV["hexapod_navigation<br/>slam_toolbox + Nav2"]
     NAV --> CMD
 ```
 
-```text
-ROS2 (Jetson Orin Nano)
-  hexapod_kinematics   leg IK/FK, gait trajectory generation (pure Python, hardware-independent)
-  hexapod_control      gait control node, calibration, teleop, diagnostics
-  sts3215_driver       servo bus protocol driver
-  mpu6050_driver       IMU driver
-  hexapod_navigation   SLAM (slam_toolbox) + Nav2 autonomous navigation
-  hexapod_bringup      launch files
-```
+You press a key, or Nav2 picks a direction. The gait code decides where each foot
+should go, the leg math turns that into 18 joint angles, and the driver sends them
+to the servos. This happens 50 times a second.
 
-## 🔩 Hardware
-
-| Component | Details |
+| Folder in `src` | What it does |
 | --- | --- |
-| Compute | Jetson Orin Nano (JetPack 6 / ROS 2 Humble) |
-| Servo driver | SmartElex Serial Bus Servo Driver Board (raw UART/USB passthrough, no onboard MCU/SDK) |
-| Servos | 18x STS3215 bus servos, centered at tick 2048 |
-| IMU | MPU6050 (I2C) |
-| Lidar | RPLidar A1M8 |
+| `hexapod_kinematics` | Leg math and walking patterns. No ROS needed |
+| `hexapod_control` | Walking, standing up, keyboard and calibration |
+| `sts3215_driver` | Talks to the servos |
+| `mpu6050_driver` | Reads the IMU |
+| `hexapod_navigation` | Lidar, mapping and navigation |
+| `hexapod_description` | The robot model for RViz |
+| `hexapod_bringup` | Starts everything together |
+| `hexapod_msgs` | The servo messages |
 
-## ⚖️ Why this isn't a literal copy of the stock RoSpider software
+## Run it
 
-The stock RoSpider ROS 2 package's actual leg inverse-kinematics and gait
-trajectory math live inside `kinematics.so`, a compiled ARM64 Rust extension
-with no available source. It can't be copied.
+It works on ROS 2 **Jazzy** and **Humble**. The easy way is Docker. JetPack 6 can't
+run Jazzy directly, and Docker takes care of that.
 
-**What is reused from that repo:**
-- The overall control architecture (gait phase generator, `cmd_vel` handling, the "publish a batch of servo positions with a duration" pattern)
-- The real leg/body geometry, pulled from the official `rospider_description` URDF (coxa **45.0 mm** / femur **77.1 mm** / tibia **115.6 mm**, plus each leg's mount position and yaw angle), which is legitimate since the same shell is used
-- The servo-abstraction pattern (per-joint direction / offset / center → tick conversion)
+**First time?** Prop the robot up so its feet are off the ground, and do the
+[first-time setup](#first-time-setup) below.
 
-**Everything else is written from scratch** with open, standard robotics math:
-the STS3215 protocol driver, the 3-DOF leg IK, the tripod/wave gait engine and
-the IMU leveling. It's verified numerically (see `hexapod_kinematics`): IK/FK
-round-trips to < 0.001 mm error, and a full gait cycle across all 18 servos
-stays within safe tick range with zero unreachable targets.
-
-## 📦 Packages
-
-| Package | Purpose |
-| --- | --- |
-| `hexapod_msgs` | `ServoPosition` / `ServosPosition` messages |
-| `sts3215_driver` | Feetech SCServo/STS protocol over serial, ROS 2 node |
-| `hexapod_kinematics` | Pure-Python leg IK/FK + gait trajectory generator (no ROS dependency, unit-testable) |
-| `mpu6050_driver` | MPU6050 I2C driver + complementary filter, publishes `sensor_msgs/Imu` and roll/pitch |
-| `hexapod_control` | Gait control node, calibration loader, stand-up helper, keyboard teleop, servo bring-up check |
-| `hexapod_navigation` | SLAM (`slam_toolbox`) + Nav2 autonomous navigation |
-| `hexapod_bringup` | Launch files |
-
----
-
-## 🚀 Getting started
-
-### 1. Install dependencies (on the Jetson)
+**Just walk**
 
 ```bash
-sudo apt install python3-pip python3-smbus i2c-tools
-pip3 install pyserial pyyaml smbus2 --break-system-packages
-sudo apt install ros-humble-tf-transformations
+./run.sh walk          # terminal 1: stands up, wait for READY
+./run.sh keys          # terminal 2: drive it
 ```
 
-Enable I2C and add your user to the `dialout` (serial) and `i2c` groups:
+**Make a map**
 
 ```bash
-sudo usermod -aG dialout,i2c $USER   # log out/in after this
+./run.sh map           # terminal 1
+./run.sh keys          # terminal 2: drive around the room
+./run.sh save my_map   # terminal 3: save it when it looks good
 ```
 
-### 2. Build
+**Let it drive itself**
 
 ```bash
-cd ~/rospider_custom_ws
-colcon build --symlink-install
-source install/setup.bash
+./run.sh nav my_map    # terminal 1
+./run.sh rviz          # in a second terminal
 ```
 
-### 3. Bring-up sequence
+In RViz, show it where the robot is with "2D Pose Estimate", and pick where to go
+with "2D Goal Pose".
 
-> ⚠️ **Do this in order, with the robot propped up off the ground first.**
-
-#### 3a. Confirm every servo responds and IDs are correct
+**See it in RViz**
 
 ```bash
-ros2 run hexapod_control servo_check /dev/ttyACM0
+./run.sh rviz          # next to walk, map or nav: shows the running robot
+./run.sh demo          # or without the robot: it walks on screen only
 ```
 
-The SmartElex board enumerated as `/dev/ttyACM0` on the test hardware. Double
-check with `ls /dev/ttyACM*` in case yours differs.
+With `demo`, use `./run.sh keys` in a second terminal to drive it. RViz needs a
+screen, so run these on the Jetson's desktop and not over SSH.
 
-All 18 IDs should report OK. If any are missing, check that servo's wiring
-before doing anything else. Do not proceed with a leg that isn't responding.
+**Keys**
 
-#### 3b. Check I2C sees the MPU6050
-
-```bash
-i2cdetect -y 1
-```
-
-> **Known issue:** in testing on this exact hardware, the MPU6050 was **not
-> detected**: bus 1 came up empty, and a lengthy investigation through the
-> Jetson's device tree (several other I2C buses, including one disabled at the
-> hardware level for this header pin group) didn't fully resolve it. If you hit
-> the same wall, it isn't necessarily something you're doing wrong. Re-check
-> wiring continuity with a multimeter and confirm which physical header pins
-> your Orin Nano carrier board actually routes to which `/dev/i2c-N`, since
-> that mapping isn't always what the board's silkscreen implies.
-
-#### 3c. Prop the robot up and stand up
-
-```bash
-ros2 run hexapod_control stand_up --ros-args -p config_path:=install/hexapod_control/share/hexapod_control/config/servo_config.yaml
-```
-
-Watch closely. Each leg should rise smoothly to a symmetric splayed stance.
-
-**If any leg moves the wrong way** (coxa swings inward instead of outward,
-femur/tibia fold instead of extend, etc.), stop and flip that joint's
-`direction` from `1` to `-1` (or vice versa) in
-`hexapod_control/config/servo_config.yaml`, rebuild, and try again. This is
-expected: the shipped defaults are reasonable mirrored-leg guesses, but exact
-assembly and wiring may differ.
-
-#### 3d. Fine-trim with `offset_deg`
-
-Once directions are correct, if a leg's stance isn't quite symmetric (e.g.
-tibia not fully extended-looking, coxa not pointing exactly outward), nudge
-that joint's `offset_deg` a few degrees at a time and re-run `stand_up` until
-it looks right. This compensates for the servo horn not landing exactly on
-the kinematic zero when centered at 2048.
-
-#### 3e. Walk
-
-With the robot still safely propped up (do the first test off the ground!):
-
-```bash
-# terminal 1
-ros2 launch hexapod_bringup walk.launch.py
-
-# terminal 2
-ros2 launch hexapod_bringup teleop.launch.py
-```
-
-| Key | Action |
+| Key | What it does |
 | --- | --- |
 | `w` `a` `s` `d` | Move |
 | `q` `e` | Turn |
+| `+` `-` | Faster / slower |
 | `space` | Stop |
 
-Once you're confident it walks correctly in the air, set it down.
+**Good to know**
 
-## 🎚️ Tuning parameters
+- The first run builds everything, so it takes a while.
+- To stop, press Ctrl+C in terminal 1 and run `./run.sh stop`. Hold the robot first,
+  because it can drop.
+- For Humble, put `DISTRO=humble` in front: `DISTRO=humble ./run.sh walk`
+- Changed the code? Run `docker compose build` once.
+- The container has full access to the Jetson's devices, so it can reach the servo
+  board, lidar and IMU.
 
-All settable via `ros2 launch ... gait:=... step_period_s:=...` or by editing the launch file.
+<details>
+<summary><b>Without Docker</b></summary>
 
-| Parameter | What it does |
+You need Humble on Ubuntu 22.04, or Jazzy on Ubuntu 24.04. Put this repo in
+`~/hexapod_ws`, then:
+
+```bash
+cd ~/hexapod_ws
+sudo apt update && rosdep update
+rosdep install --from-paths src --ignore-src -y
+colcon build --symlink-install
+source install/setup.bash
+sudo usermod -aG dialout,i2c $USER   # log out and back in after this
+```
+
+```bash
+# terminal 1, pick one
+ros2 launch hexapod_bringup hexapod.launch.py
+ros2 launch hexapod_bringup hexapod.launch.py mode:=demo
+ros2 launch hexapod_bringup hexapod.launch.py mode:=map
+ros2 launch hexapod_bringup hexapod.launch.py mode:=nav map:=$HOME/my_map.yaml
+
+# terminal 2
+ros2 run hexapod_control keyboard_teleop
+
+# terminal 3, to see the running robot in RViz
+ros2 launch hexapod_description rviz.launch.py
+
+# or to save a map
+ros2 run nav2_map_server map_saver_cli -f ~/my_map --ros-args -p save_map_timeout:=10.0
+```
+
+</details>
+
+<details>
+<summary><b>RViz demo on a Mac</b></summary>
+
+There's no official ROS 2 for the Mac, but [RoboStack](https://robostack.github.io)
+has one. You need [Miniforge](https://conda-forge.org/download/) first.
+
+```bash
+mkdir -p ~/hexapod_ws && cd ~/hexapod_ws    # put this repo's files here
+conda create -n ros -c conda-forge -c robostack-jazzy \
+    ros-jazzy-ros-base ros-jazzy-rviz2 ros-jazzy-xacro \
+    ros-jazzy-robot-state-publisher ros-jazzy-tf-transformations \
+    colcon-common-extensions compilers cmake ninja pyserial smbus2
+conda activate ros
+colcon build
+source install/setup.zsh
+ros2 launch hexapod_bringup hexapod.launch.py mode:=demo
+```
+
+In a second terminal, to drive it:
+
+```bash
+cd ~/hexapod_ws && conda activate ros && source install/setup.zsh
+ros2 run hexapod_control keyboard_teleop
+```
+
+</details>
+
+## First-time setup
+
+Keep the robot propped up, feet off the ground, until the last step.
+
+**1. Check the servos**
+
+```bash
+./run.sh check
+```
+
+All 18 should say `ok`, with about 7.4 V. If one doesn't answer, fix its wiring
+before going on. The servo board should be `/dev/ttyACM0`. You can check with
+`ls /dev/ttyACM*`.
+
+**2. Check the IMU**
+
+```bash
+i2cdetect -y 2
+```
+
+You should see `68`. If it's on another bus, add that when you start:
+`./run.sh walk i2c_bus:=1`
+
+**3. Stand up**
+
+```bash
+./run.sh walk
+```
+
+It stands up slowly over 4 seconds. Watch every leg. If one moves the wrong way,
+stop it, open `src/hexapod_control/config/servo_config.yaml`, and change that
+joint's `direction` from `1` to `-1` (or back). Then start again. No rebuild needed.
+
+**4. Make it even**
+
+If a leg sits a little off, change its `offset_deg` by a few degrees and start again.
+
+**5. Walk in the air**
+
+Run `./run.sh keys` in a second terminal and try every direction. If it looks right,
+put it on the floor.
+
+These tools help with calibration. Open a terminal with
+`docker compose exec hexapod bash`, then use `ros2 run hexapod_control <tool>`:
+
+| Tool | What it's for |
 | --- | --- |
-| `gait` | `tripod` (fast, 3 legs airborne at once) or `wave` (slow, 1 leg airborne at a time, more stable) |
-| `step_period_s` | Seconds per full gait cycle |
-| `lift_height_mm` / `stance_height_mm` / `stance_radius_mm` | Gait node parameters, see `gait_node.py` |
-| `leveling_enabled` / `leveling_gain` | IMU-based body leveling. Set `leveling_gain` to `0` to disable if it oscillates, or lower it (default `0.6`) |
+| `joint_jog` | Moves one joint, to find its direction and offset |
+| `capture_pose` | Pose the robot by hand, and it works out the offsets |
+| `leg_angle_monitor` | Shows the real joint angles live |
 
-## 🚧 Known gaps / next steps
+How to use each one is written at the top of its file.
 
-- [ ] **MPU6050 detection:** unresolved on this hardware (see 3b)
-- [ ] **URDF / RViz visualization:** none yet for this hexapod build (`geometry.py` has everything needed to build one)
-- [ ] **Faster servo feedback:** `sts3215_driver` reads positions back sequentially at ~20 Hz for `joint_raw_states`. That's fine for monitoring, but `SYNC_READ` (`0x82`) would be faster and more reliable than one `READ` per servo
-- [ ] **Verify control-table addresses:** double check the STS3215 addresses in `scservo_protocol.py` against your exact servo firmware's datasheet before full-torque operation. They're correct for the standard/common STS3215 memory map, but Feetech has shifted a register or two between firmware revisions in the past
+## Change how it walks
+
+Add these after `./run.sh walk`, like `./run.sh walk gait:=wave`:
+
+| Setting | What it does |
+| --- | --- |
+| `gait` | `tripod` or `wave` |
+| `step_period_s` | Seconds for one full step cycle (default 1.0) |
+| `leveling_enabled` | `false` turns off IMU leveling. Try this if the body wobbles |
+
+Step height, stance height and stance width are at the top of `gait_node.py`.
+
+## Try it without the robot
+
+RViz only draws the robot. For real physics, there's a MuJoCo version that uses the
+same walking code. It doesn't need ROS.
+
+```bash
+pip3 install mujoco
+python3 sim/hexapod_sim.py                 # on a Mac: mjpython sim/hexapod_sim.py
+python3 sim/hexapod_sim.py --gait wave --speed 0.03
+python3 sim/hexapod_sim.py --headless      # no window
+```
+
+Both use the robot's CAD, which is in `src/hexapod_description/meshes`. The Jetson,
+battery and boards are plain boxes, and the weights are estimates.
+
+## Things I learned
+
+- **Test the math before the motors.** I checked the leg math with numbers first (it's
+  accurate to under 0.001 mm), so a bad leg meant wiring or calibration, not the code.
+- **Look at live data instead of guessing.** Plotting the real joint angles showed me
+  which problems were mechanical and which weren't.
+- **Sometimes it's not your wiring.** One I2C bus on the Jetson was turned off in
+  the system itself, and I only found it by going through the device tree.
+- I also tried an STM32 as the bridge to the servos and IMU. This version doesn't
+  need it.
+
+## Use it
+
+Take it, change it and use it for anything you want. The code is under the
+MIT license. The CAD files aren't part of that, because the chassis started as a kit
+and the lidar model isn't mine. Good places to start:
+
+- put your own leg sizes in `geometry.py`, and in `hexapod.urdf.xacro` for RViz
+- write a new walking pattern in `gait.py`, and try it in the simulation first
+- add sensors or rough ground in `sim/robot_model.py`
 
 ---
 
 <div align="center">
 
-**Built from first principles. Debugged with telemetry, not guesswork.** 🕷️
+**Built by Deepak K**
 
 </div>

@@ -5,7 +5,7 @@ package_name = 'hexapod_control'
 setup(
     name=package_name,
     version='0.1.0',
-    packages=find_packages(exclude=['test']),
+    packages=find_packages(),
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
@@ -17,7 +17,6 @@ setup(
     maintainer_email='you@example.com',
     description='Gait engine, calibration, teleop, bring-up helpers',
     license='MIT',
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'gait_node = hexapod_control.gait_node:main',
@@ -26,6 +25,7 @@ setup(
             'servo_check = hexapod_control.servo_check:main',
             'joint_jog = hexapod_control.joint_jog:main',
             'capture_pose = hexapod_control.capture_pose:main',
+            'joint_state_node = hexapod_control.joint_state_node:main',
             'odometry_node = hexapod_control.odometry_node:main',
             'leg_angle_monitor = hexapod_control.leg_angle_monitor:main',
         ],

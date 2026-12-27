@@ -1,34 +1,30 @@
-#!/usr/bin/env python3
-# encoding: utf-8
-"""
-Standalone (non-ROS) sanity check: pings every servo ID 1-18 directly over
-the serial bus and reports which respond. Run this FIRST, before anything
-else, to confirm wiring and IDs are correct.
+"""Check all 18 servos: wiring, IDs, voltage and temperature. Run this first.
 
-Usage:
-    python3 servo_check.py /dev/ttyUSB0
+    ros2 run hexapod_control servo_check /dev/ttyACM0
 """
 import sys
+
 from sts3215_driver.scservo_protocol import SCServoBus
 
 
 def main():
-    port = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyUSB0'
-    bus = SCServoBus(port=port, baudrate=1000000)
+    port = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyACM0'
+    bus = SCServoBus(port)
 
-    print(f'Pinging servo IDs 1-18 on {port} ...')
-    ok = []
     missing = []
-    for sid in range(1, 19):
-        alive = bus.ping(sid)
-        print(f'  id {sid:2d}: {"OK" if alive else "no response"}')
-        (ok if alive else missing).append(sid)
-
-    print()
-    print(f'{len(ok)}/18 servos responded: {ok}')
-    if missing:
-        print(f'MISSING: {missing}  <- check power, wiring, and ID programming for these')
+    for servo_id in range(1, 19):
+        status = bus.read_voltage_temp(servo_id)
+        if status:
+            volts, celsius = status
+            print(f'servo {servo_id:2d}: ok, {volts:.1f} V, {celsius} C')
+        else:
+            print(f'servo {servo_id:2d}: no response')
+            missing.append(servo_id)
     bus.close()
+
+    print(f'\n{18 - len(missing)}/18 responding')
+    if missing:
+        print(f'missing: {missing} (check power, wiring and IDs)')
 
 
 if __name__ == '__main__':
