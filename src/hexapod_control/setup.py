@@ -24,7 +24,7 @@ setup(
             'keyboard_teleop = hexapod_control.keyboard_teleop:main',
             'servo_check = hexapod_control.servo_check:main',
             'joint_jog = hexapod_control.joint_jog:main',
-            'capture_pose = hexapod_control.capture_pose:main',
+            'calibrate = hexapod_control.calibrate:main',
             'joint_state_node = hexapod_control.joint_state_node:main',
             'odometry_node = hexapod_control.odometry_node:main',
             'leg_angle_monitor = hexapod_control.leg_angle_monitor:main',

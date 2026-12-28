@@ -9,6 +9,9 @@ __pycache__/
 # Mac
 .DS_Store
 
+# Old calibration
+*.bak
+
 # Saved maps
 maps/*
 !maps/.gitkeep

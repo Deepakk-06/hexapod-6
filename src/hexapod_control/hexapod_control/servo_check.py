@@ -4,12 +4,17 @@
 """
 import sys
 
+import serial
+
 from sts3215_driver.scservo_protocol import SCServoBus
 
 
 def main():
     port = sys.argv[1] if len(sys.argv) > 1 else '/dev/ttyACM0'
-    bus = SCServoBus(port)
+    try:
+        bus = SCServoBus(port)
+    except serial.SerialException as e:
+        sys.exit(f"can't open the servo board, is the robot still running?\n{e}")
 
     missing = []
     for servo_id in range(1, 19):

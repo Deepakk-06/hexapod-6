@@ -14,6 +14,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+from hexapod_control.calibration import is_calibrated
+
 
 def include(package, filename, **args):
     path = os.path.join(get_package_share_directory(package), 'launch', filename)
@@ -24,6 +26,10 @@ def include(package, filename, **args):
 def start(context):
     mode = LaunchConfiguration('mode').perform(context)
     map_file = LaunchConfiguration('map').perform(context)
+    config = os.path.join(
+        get_package_share_directory('hexapod_control'), 'config', 'servo_config.yaml')
+    if mode != 'demo' and not is_calibrated(config):
+        raise RuntimeError('not calibrated yet. Run ./run.sh calibrate first')
     if mode == 'nav' and not os.path.isfile(map_file):
         raise RuntimeError(f"map file not found: '{map_file}'")
 

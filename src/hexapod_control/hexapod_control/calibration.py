@@ -42,3 +42,30 @@ def load_calibration(path):
                 int(cfg.get('center_ticks', 2048)),
             ))
     return calib
+
+
+HEADER = """\
+# Written by ./run.sh calibrate. You can also change it by hand.
+#
+# calibrated:   the robot only walks when this is true
+# id:           servo id on the bus
+# direction:    1 or -1. Flip it if the joint moves the wrong way
+# offset_deg:   small correction if the horn isn't exactly at zero
+# center_ticks: middle position of the servo
+"""
+
+
+def save_calibration(path, calib):
+    lines = [HEADER, 'calibrated: true', '', 'legs:']
+    for leg, joints in calib.items():
+        lines.append(f'  {leg}:')
+        for joint, (servo_id, cal) in joints.items():
+            lines.append(f'    {joint}: {{id: {servo_id}, direction: {cal.direction}, '
+                         f'offset_deg: {cal.offset_deg:.2f}, center_ticks: {cal.center_ticks}}}')
+    with open(path, 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+
+
+def is_calibrated(path):
+    with open(path) as f:
+        return yaml.safe_load(f).get('calibrated') is True

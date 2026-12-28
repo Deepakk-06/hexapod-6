@@ -37,7 +37,8 @@ class SCServoBus:
     def __init__(self, port='/dev/ttyACM0', baudrate=1000000, timeout=0.05):
         # all servos share one wire, so only one message at a time
         self.lock = threading.Lock()
-        self.ser = serial.Serial(port=port, baudrate=baudrate, timeout=timeout)
+        # exclusive, so two programs can't talk to the servos at once
+        self.ser = serial.Serial(port=port, baudrate=baudrate, timeout=timeout, exclusive=True)
 
     def close(self):
         with self.lock:

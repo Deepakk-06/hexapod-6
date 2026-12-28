@@ -86,8 +86,15 @@ to the servos. This happens 50 times a second.
 It works on ROS 2 **Jazzy** and **Humble**. The easy way is Docker. JetPack 6 can't
 run Jazzy directly, and Docker takes care of that.
 
-**First time?** Prop the robot up so its feet are off the ground, and do the
-[first-time setup](#first-time-setup) below.
+**First time?** Follow the [first-time setup](#first-time-setup) below. The robot
+has to be calibrated before it walks.
+
+**First time only**
+
+```bash
+./run.sh check         # do all 18 servos answer?
+./run.sh calibrate     # teach it its standing pose
+```
 
 **Just walk**
 
@@ -159,6 +166,10 @@ sudo usermod -aG dialout,i2c $USER   # log out and back in after this
 ```
 
 ```bash
+# first time only
+ros2 run hexapod_control servo_check
+ros2 run hexapod_control calibrate
+
 # terminal 1, pick one
 ros2 launch hexapod_bringup hexapod.launch.py
 ros2 launch hexapod_bringup hexapod.launch.py mode:=demo
@@ -227,32 +238,50 @@ i2cdetect -y 2
 You should see `68`. If it's on another bus, add that when you start:
 `./run.sh walk i2c_bus:=1`
 
-**3. Stand up**
+**3. Calibrate it**
+
+```bash
+./run.sh calibrate
+```
+
+This teaches the robot what its standing pose is. It won't walk until you've done
+this. You need a box or some books about 73 mm high, and a ruler.
+
+1. It checks that all 18 servos answer.
+2. The servos turn off, so put the body on the box first. The bottom plate should be
+   73 mm above the floor, and nothing should press on the IMU.
+3. The first time, say `y` to checking the directions. You move each joint by hand,
+   and it finds out which way each servo turns.
+4. Set every leg pointing straight out, with the foot on the floor 130 mm out from
+   the leg's first joint. Press Enter.
+5. Look at the offsets. A few degrees is normal. If one says `large`, check that leg.
+6. Say `y` to save.
+
+It's saved in `src/hexapod_control/config/servo_config.yaml`, so you only do this
+once. Do it again if you swap a servo or a leg part.
+
+**4. Stand up**
+
+Prop the robot up again, then:
 
 ```bash
 ./run.sh walk
 ```
 
-It stands up slowly over 4 seconds. Watch every leg. If one moves the wrong way,
-stop it, open `src/hexapod_control/config/servo_config.yaml`, and change that
-joint's `direction` from `1` to `-1` (or back). Then start again. No rebuild needed.
-
-**4. Make it even**
-
-If a leg sits a little off, change its `offset_deg` by a few degrees and start again.
+It stands up slowly over 4 seconds. Watch every leg. If one looks a little off,
+change its `offset_deg` in that file and start again, or calibrate again.
 
 **5. Walk in the air**
 
 Run `./run.sh keys` in a second terminal and try every direction. If it looks right,
 put it on the floor.
 
-These tools help with calibration. Open a terminal with
+If a joint still acts strangely, these help. Open a terminal with
 `docker compose exec hexapod bash`, then use `ros2 run hexapod_control <tool>`:
 
 | Tool | What it's for |
 | --- | --- |
 | `joint_jog` | Moves one joint, to find its direction and offset |
-| `capture_pose` | Pose the robot by hand, and it works out the offsets |
 | `leg_angle_monitor` | Shows the real joint angles live |
 
 How to use each one is written at the top of its file.

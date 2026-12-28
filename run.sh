@@ -3,6 +3,9 @@
 cd "$(dirname "$0")" || exit 1
 
 usage() {
+    echo "first time only:"
+    echo "  ./run.sh check         check all 18 servos (robot not running)"
+    echo "  ./run.sh calibrate     teach it its standing pose"
     echo "terminal 1 (pick one):"
     echo "  ./run.sh walk          stand up and walk"
     echo "  ./run.sh map           walk and make a map"
@@ -14,7 +17,6 @@ usage() {
     echo "  ./run.sh save my_map   save the map"
     echo "other:"
     echo "  ./run.sh rviz          see the running robot in RViz"
-    echo "  ./run.sh check         check all 18 servos (robot not running)"
     echo "  ./run.sh stop          shut everything down (hold the robot)"
     exit 1
 }
@@ -48,6 +50,7 @@ case $1 in
     keys)  in_robot "ros2 run hexapod_control keyboard_teleop" ;;
     save)  in_robot "ros2 run nav2_map_server map_saver_cli -f /maps/$name --ros-args -p save_map_timeout:=10.0" ;;
     check) in_robot "ros2 run hexapod_control servo_check /dev/ttyACM0" ;;
+    calibrate) in_robot "ros2 run hexapod_control calibrate ${*:2}" ;;
     stop)  docker compose down ;;
     *)     usage ;;
 esac
